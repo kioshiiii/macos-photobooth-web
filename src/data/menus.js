@@ -2,11 +2,11 @@
 const sep = { separator: true };
 const off = (label, shortcut) => ({ label, shortcut, disabled: true });
 
-export function appleMenu({ sleep, lock, restart, shutdown, openApp }) {
+export function appleMenu({ sleep, lock, restart, shutdown, openSettings }) {
   return [
     { label: "About This Mac" },
     sep,
-    { label: "System Settings…" },
+    { label: "System Settings…", onClick: openSettings },
     { label: "App Store…" },
     sep,
     { label: "Recent Items" },
@@ -111,11 +111,27 @@ export function finderMenus() {
   };
 }
 
-export const desktopMenu = () => [
+export function settingsMenus({ quit, close }) {
+  return {
+    appItems: [
+      { label: "About System Settings" }, sep,
+      off("Hide System Settings", "⌘H"), sep,
+      { label: "Quit System Settings", shortcut: "⌘Q", onClick: quit },
+    ],
+    bar: [
+      { name: "Edit", items: [off("Undo", "⌘Z"), off("Redo", "⇧⌘Z"), sep, off("Cut", "⌘X"), off("Copy", "⌘C"), off("Paste", "⌘V"), off("Select All", "⌘A")] },
+      { name: "View", items: [{ label: "Back", shortcut: "⌘[", disabled: true }, { label: "Forward", shortcut: "⌘]", disabled: true }] },
+      { name: "Window", items: [off("Minimize", "⌘M"), { label: "Close", shortcut: "⌘W", onClick: close }, sep, { label: "System Settings", checked: true }] },
+      { name: "Help", items: [{ label: "macOS Help" }] },
+    ],
+  };
+}
+
+export const desktopMenu = ({ openSettings } = {}) => [
   { label: "New Folder" },
   sep,
   { label: "Get Info", shortcut: "⌘I" },
-  { label: "Change Desktop Background…" },
+  { label: "Change Desktop Background…", onClick: openSettings },
   sep,
   { label: "Use Stacks", shortcut: "⌃⌘0" },
   { label: "Sort By" },

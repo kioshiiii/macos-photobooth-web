@@ -5,9 +5,17 @@ import PhotoBoothWindow from "./components/PhotoBoothWindow";
 import Spotlight from "./components/Spotlight";
 import ContextMenu from "./components/ContextMenu";
 import LockScreen from "./components/LockScreen";
+import WallpaperPicker from "./components/WallpaperPicker";
 import usePhotoBooth from "./hooks/usePhotoBooth";
-import { appleMenu, photoBoothMenus, finderMenus, desktopMenu } from "./data/menus";
-import defaultBg from "./assets/images/default-bg.jpeg";
+import { appleMenu, photoBoothMenus, finderMenus, settingsMenus, desktopMenu } from "./data/menus";
+import {
+  BUILTIN_WALLPAPERS,
+  wallpaperSrc,
+  loadWallpaperPref,
+  saveWallpaperPref,
+  fileToWallpaper,
+} from "./data/wallpapers";
+import { menuBarLuminance } from "./utils/luminance";
 
 const DEFAULT_SETTINGS = {
   wifi: true,
@@ -26,7 +34,63 @@ export default function App() {
   const [cameraOn, setCameraOn] = useState(true);
   const [minimized, setMinimized] = useState(false);
   const [maximized, setMaximized] = useState(false);
-  const [focused, setFocused] = useState("photobooth"); // "photobooth" | "finder"
+  const [focused, setFocused] = useState("photobooth"); // "photobooth" | "finder" | "settings"
+  const [settingsOpen, setSettingsOpen] = useState(false);
+
+  // --- wallpaper (persisted) + menu-bar tint that follows its brightness ---
+  const [pref] = useState(loadWallpaperPref);
+  const [custom, setCustom] = useState(
+    pref?.custom ? { id: "custom", name: "My Photo", src: pref.custom } : null
+  );
+  const [wallpaperId, setWallpaperId] = useState(pref?.id ?? "default");
+  const [tone, setTone] = useState("light"); // menu-bar text colour: "light" bar = dark text
+  const wallpapers = custom ? [...BUILTIN_WALLPAPERS, custom] : BUILTIN_WALLPAPERS;
+  const wallpaper = wallpapers.find((w) => w.id === wallpaperId) ?? wallpapers[0];
+  const bgSrc = wallpaperSrc(wallpaper);
+
+  const selectWallpaper = (id, c = custom) => {
+    setWallpaperId(id);
+    saveWallpaperPref({ id, custom: c?.src }) ||
+      saveWallpaperPref({ id: id === "custom" ? "default" : id }); // too big for storage
+  };
+
+  const addWallpaper = async (file) => {
+    try {
+      const src = await fileToWallpaper(file);
+      const c = { id: "custom", name: file.name.replace(/\.[^.]+$/, "") || "My Photo", src };
+      setCustom(c);
+      selectWallpaper("custom", c);
+    } catch {
+      /* not an image – ignore */
+    }
+  };
+
+  useEffect(() => {
+    let dead = false;
+    let t;
+    const measure = () =>
+      menuBarLuminance(bgSrc).then((l) => !dead && setTone(l > 0.5 ? "light" : "dark"));
+    measure();
+    const onResize = () => {
+      clearTimeout(t);
+      t = setTimeout(measure, 150);
+    };
+    window.addEventListener("resize", onResize);
+    return () => {
+      dead = true;
+      clearTimeout(t);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [bgSrc]);
+
+  const openSettings = () => {
+    setSettingsOpen(true);
+    setFocused("settings");
+  };
+  const closeSettings = () => {
+    setSettingsOpen(false);
+    setFocused("finder");
+  };
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [spotlight, setSpotlight] = useState(false);
   const [ctxMenu, setCtxMenu] = useState(null);
@@ -68,11 +132,15 @@ export default function App() {
 
   const appFocused = focused === "photobooth" && cameraOn && !minimized;
 
+  const settingsFocused = focused === "settings" && settingsOpen;
+
   const menus = appFocused
     ? photoBoothMenus({
         pb, api: apiRef, zoomed: maximized, toggleZoom,
         hide: hideApp, quit: closeApp, closeWindow: closeApp,
       })
+    : settingsFocused
+    ? settingsMenus({ quit: closeSettings, close: closeSettings })
     : finderMenus();
 
   const apple = appleMenu({
@@ -80,12 +148,13 @@ export default function App() {
     restart: () => setScreen("asleep"),
     shutdown: () => setScreen("asleep"),
     lock: () => setScreen("locked"),
+    openSettings,
   });
 
   return (
     <div
       className="relative h-full w-full select-none overflow-hidden bg-desk bg-cover bg-center"
-      style={{ backgroundImage: `url(${defaultBg})` }}
+      style={{ backgroundImage: `url(${bgSrc})` }}
       onPointerDown={(e) => e.target === e.currentTarget && setFocused("finder")}
       onContextMenu={(e) => {
         if (e.target !== e.currentTarget) return; // only the bare desktop
@@ -95,7 +164,8 @@ export default function App() {
       }}
     >
       <MenuBar
-        appName={appFocused ? "Photo Booth" : "Finder"}
+        appName={appFocused ? "Photo Booth" : settingsFocused ? "System Settings" : "Finder"}
+        tone={tone}
         menus={menus}
         appleItems={apple}
         settings={settings}
@@ -118,7 +188,21 @@ export default function App() {
         onClose={closeApp}
       />
 
+      {settingsOpen && (
+        <WallpaperPicker
+          wallpapers={wallpapers}
+          currentId={wallpaper.id}
+          focused={settingsFocused}
+          z={settingsFocused ? "z-[3]" : "z-[2]"}
+          onFocus={() => setFocused("settings")}
+          onSelect={(id) => selectWallpaper(id)}
+          onAdd={addWallpaper}
+          onClose={closeSettings}
+        />
+      )}
+
       <Dock
+        onOpenSettings={openSettings}
         photoBoothRef={dockIconRef}
         onOpenPhotoBooth={openApp}
         minimized={minimized && cameraOn}
@@ -128,11 +212,14 @@ export default function App() {
       {spotlight && (
         <Spotlight
           onClose={() => setSpotlight(false)}
-          onLaunch={(app) => app.id === "photobooth" && openApp()}
+          onLaunch={(app) => {
+            if (app.id === "photobooth") openApp();
+            else if (app.id === "settings") openSettings();
+          }}
         />
       )}
 
-      {ctxMenu && <ContextMenu {...ctxMenu} items={desktopMenu()} onClose={() => setCtxMenu(null)} />}
+      {ctxMenu && <ContextMenu {...ctxMenu} items={desktopMenu({ openSettings })} onClose={() => setCtxMenu(null)} />}
 
       {/* Display brightness slider in Control Center */}
       <div
@@ -140,7 +227,7 @@ export default function App() {
         style={{ opacity: (1 - settings.brightness) * 0.75 }}
       />
 
-      {screen === "locked" && <LockScreen wallpaper={defaultBg} onUnlock={() => setScreen("on")} />}
+      {screen === "locked" && <LockScreen wallpaper={bgSrc} onUnlock={() => setScreen("on")} />}
       {screen === "asleep" && (
         <div className="absolute inset-0 z-[200] cursor-none bg-black" onPointerDown={() => setScreen("on")} />
       )}

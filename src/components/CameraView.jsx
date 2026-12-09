@@ -1,6 +1,8 @@
 import { forwardRef, useImperativeHandle } from "react";
 import useCamera from "../hooks/useCamera";
 import EffectsGrid from "./EffectsGrid";
+import OverlayCanvas from "./OverlayCanvas";
+import { drawOverlay } from "../utils/overlays";
 
 const MESSAGES = {
   idle: "Camera is off.",
@@ -9,7 +11,7 @@ const MESSAGES = {
 };
 
 const CameraView = forwardRef(function CameraView(
-  { active, flash, mirror = true, filter = "none", countdown = null, effectsOpen, effectId, onPickEffect },
+  { active, flash, mirror = true, filter = "none", overlay = null, countdown = null, effectsOpen, effectId, onPickEffect },
   ref
 ) {
   const [videoRef, status, stream] = useCamera(active);
@@ -20,7 +22,7 @@ const CameraView = forwardRef(function CameraView(
       isLive: () => status === "live",
       getVideo: () => videoRef.current,
       /** Draw the current frame (with filter + mirroring) onto a new canvas. */
-      capture: ({ filter: f = "none", mirror: m = true } = {}) => {
+      capture: ({ filter: f = "none", mirror: m = true, overlay: o = null } = {}) => {
         const v = videoRef.current;
         if (!v || !v.videoWidth) return null;
         const c = document.createElement("canvas");
@@ -33,6 +35,7 @@ const CameraView = forwardRef(function CameraView(
         }
         g.filter = f; // not supported by older Safari – falls back to unfiltered
         g.drawImage(v, 0, 0, c.width, c.height);
+        if (o) drawOverlay(g, o, c.width, c.height); // bake hearts / birds into the shot
         return c;
       },
     }),
@@ -51,6 +54,8 @@ const CameraView = forwardRef(function CameraView(
           status === "live" ? "opacity-100" : "opacity-0"
         }`}
       />
+      {status === "live" && <OverlayCanvas kind={overlay} className="z-[1]" />}
+
       {status !== "live" && (
         <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-neutral-100">
           {MESSAGES[status]}

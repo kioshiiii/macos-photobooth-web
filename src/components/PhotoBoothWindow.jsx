@@ -4,6 +4,7 @@ import CameraView from "./CameraView";
 import { sfVideo, sfPersonCropSquare } from "@bradleyhodges/sfsymbols";
 import { effectById } from "../data/effects";
 import { playShutter, playTick } from "../utils/sound";
+import { drawOverlay } from "../utils/overlays";
 
 const svgBase = { fill: "none", strokeWidth: 1.2, viewBox: "0 0 12 12", width: 12, height: 12 };
 
@@ -52,7 +53,7 @@ const LIGHTS = {
   },
 };
 
-function TrafficLights({ focused, maximized, onClose, onMinimize, onZoom }) {
+export function TrafficLights({ focused, maximized, onClose, onMinimize, onZoom }) {
   // Inactive windows show grey lights that turn colourful when the group is hovered.
   const cls = (k) =>
     `relative flex h-3 w-3 items-center justify-center rounded-full ${focused ? LIGHTS[k].on : LIGHTS[k].off}`;
@@ -196,7 +197,7 @@ export default function PhotoBoothWindow({
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     const g = canvas.getContext("2d");
-    const { filter } = fx;
+    const { filter, overlay } = fx;
     const mirror = pb.mirror;
     let raf = 0;
     const draw = () => {
@@ -208,6 +209,7 @@ export default function PhotoBoothWindow({
       g.filter = filter;
       g.drawImage(video, 0, 0, canvas.width, canvas.height);
       g.restore();
+      if (overlay) drawOverlay(g, overlay, canvas.width, canvas.height);
       raf = requestAnimationFrame(draw);
     };
     draw();
@@ -277,7 +279,7 @@ export default function PhotoBoothWindow({
       for (let i = 0; i < shots; i++) {
         fireFlash();
         playShutter(volume);
-        const frame = cam.capture({ filter: fx.filter, mirror: pb.mirror });
+        const frame = cam.capture({ filter: fx.filter, mirror: pb.mirror, overlay: fx.overlay });
         if (frame) frames.push(frame);
         if (i < shots - 1) await wait(1000);
         if (!alive()) return;
@@ -417,6 +419,7 @@ export default function PhotoBoothWindow({
           flash={flash}
           mirror={pb.mirror}
           filter={fx.filter}
+          overlay={fx.overlay}
           countdown={countdown}
           effectsOpen={pb.effectsOpen}
           effectId={pb.effectId}

@@ -31,7 +31,7 @@ export const ITEMS = [
   { id: "photobooth", img: photoBoothIcon, alt: "Photo Booth", scale: 1.15 },
   { img: appsIcon, alt: "App Store", scale: 1.15 },
   { img: terminalIcon, alt: "Terminal", scale: 1.15 },
-  { img: settingsIcon, alt: "System Settings", scale: 1.15 },
+  { id: "settings", img: settingsIcon, alt: "System Settings", scale: 1.15 },
   { sep: true },
   { img: binIcon, alt: "Trash", scale: 1.15 },
 ];
@@ -61,6 +61,7 @@ export default function Dock({
   onOpenPhotoBooth,
   minimized,
   photoBoothRunning,
+  onOpenSettings,
 }) {
   const rowRef = useRef(null);
   const itemRefs = useRef([]);
@@ -175,6 +176,7 @@ export default function Dock({
                 return;
               }
               bounce(i);
+              if (it.id === "settings") onOpenSettings?.();
             };
 
             return (

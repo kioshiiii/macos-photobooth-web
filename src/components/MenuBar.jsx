@@ -39,7 +39,9 @@ function Clock() {
  * menus    – [{ name, items }] for the active app
  * appleItems – items of the Apple menu
  */
-export default function MenuBar({ appName, menus, appleItems, settings, onSettings, onSpotlight }) {
+export default function MenuBar({ appName, menus, appleItems, settings, onSettings, onSpotlight, tone = "light" }) {
+  const dark = tone === "dark";
+  const fg = dark ? "white" : "black";
   const [open, setOpen] = useState(null); // "apple" | "app" | menu name | "cc" | null
   const barRef = useRef(null);
 
@@ -60,24 +62,33 @@ export default function MenuBar({ appName, menus, appleItems, settings, onSettin
     onClick: () => setOpen((o) => (o === id ? null : id)),
     onMouseEnter: () => open && setOpen(id),
   });
+  const hi = dark ? "bg-white/20" : "bg-black/15"; // pressed-menu highlight
   const pill = (id) =>
-    `flex h-[20px] items-center rounded-[5px] px-[9px] ${open === id ? "bg-black/15" : ""}`;
+    `flex h-[20px] items-center rounded-[5px] px-[9px] ${open === id ? hi : ""}`;
 
   const close = () => setOpen(null);
 
   return (
     <div
       ref={barRef}
-      className="absolute inset-x-0 top-0 z-[5] h-6 whitespace-nowrap text-[13px] text-black/90"
+      className={`absolute inset-x-0 top-0 z-[5] h-6 whitespace-nowrap text-[13px] transition-colors duration-300 ${
+        dark ? "text-white" : "text-black/90"
+      }`}
     >
       {/* the blur lives on a sibling layer so the dropdowns can blur the wallpaper themselves */}
-      <div className="absolute inset-0 bg-white/70 backdrop-blur-2xl shadow-[0_.5px_0_rgba(0,0,0,.12)]" />
+      <div
+        className={`absolute inset-0 backdrop-blur-2xl backdrop-saturate-150 transition-colors duration-300 ${
+          dark
+            ? "bg-black/25 shadow-[0_.5px_0_rgba(255,255,255,.08)]"
+            : "bg-white/45 shadow-[0_.5px_0_rgba(0,0,0,.1)]"
+        }`}
+      />
 
       <div className="relative flex h-full items-center justify-between px-1.5">
         <div className="flex items-center">
           <div className="relative">
             <button {...trigger("apple")} className={pill("apple")} aria-label="Apple menu">
-              <SFIcon icon={sfApple} size={ICON + 1} color="black" />
+              <SFIcon icon={sfApple} size={ICON + 1} color={fg} />
             </button>
             {open === "apple" && (
               <div className="absolute left-0 top-full mt-[3px]">
@@ -112,21 +123,21 @@ export default function MenuBar({ appName, menus, appleItems, settings, onSettin
         </div>
 
         <div className="flex items-center gap-[14px] pr-2">
-          {settings.focus && <SFIcon icon={sfMoonFill} size={ICON} color="black" />}
-          {settings.bluetooth && <SFIcon icon={sfBrandBluetoothB} size={ICON} color="black" />}
-          <Battery />
-          <SFIcon icon={settings.wifi ? sfWifi : sfWifiSlash} size={ICON} color="black" />
+          {settings.focus && <SFIcon icon={sfMoonFill} size={ICON} color={fg} />}
+          {settings.bluetooth && <SFIcon icon={sfBrandBluetoothB} size={ICON} color={fg} />}
+          <Battery color={dark ? "#fff" : "#000"} />
+          <SFIcon icon={settings.wifi ? sfWifi : sfWifiSlash} size={ICON} color={fg} />
           <button onClick={onSpotlight} aria-label="Spotlight Search" className="flex">
-            <SFIcon icon={sfMagnifyingglass} size={ICON} color="black" />
+            <SFIcon icon={sfMagnifyingglass} size={ICON} color={fg} />
           </button>
 
           <div className="relative">
             <button
               {...trigger("cc")}
               aria-label="Control Center"
-              className={`flex h-[20px] items-center rounded-[5px] px-1 ${open === "cc" ? "bg-black/15" : ""}`}
+              className={`flex h-[20px] items-center rounded-[5px] px-1 ${open === "cc" ? hi : ""}`}
             >
-              <img src={ccIcon} alt="" width={ICON} height={ICON} draggable={false} className="select-none" />
+              <img src={ccIcon} alt="" width={ICON} height={ICON} draggable={false} className={`select-none ${dark ? "invert" : ""}`} />
             </button>
             {open === "cc" && (
               <div className="absolute right-[-4px] top-full mt-[3px]">
