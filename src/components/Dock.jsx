@@ -16,8 +16,8 @@ import terminalIcon from "../assets/images/terminal.png";
 import photoBoothIcon from "../assets/images/photobooth.png";
 import binIcon from "../assets/images/bin.png";
 
-const ITEMS = [
-  { img: finderIcon, alt: "Finder" },
+export const ITEMS = [
+  { img: finderIcon, alt: "Finder", running: true }, // Finder is always running
   { img: launchpadIcon, alt: "Launchpad", scale: 1.15 },
   { img: safariIcon, alt: "Safari" },
   { img: chromeIcon, alt: "Google Chrome", scale: 1.15 },
@@ -209,7 +209,7 @@ export default function Dock({
         {minimized && (
           <button
             onClick={onOpenPhotoBooth}
-            aria-label="Photo Booth wiederherstellen"
+            aria-label="Restore Photo Booth"
             title="Photo Booth"
             className="absolute bottom-[5px] left-full ml-2 flex h-8 w-10 flex-col overflow-hidden rounded-md bg-[#969696] shadow-[0_0_0_.5px_rgba(0,0,0,.3)]"
           >

@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
+// Returns [videoRef, status, stream]. `stream` is exposed so other <video>
+// elements (the Effects grid) can show the same camera feed.
 export default function useCamera(active) {
   const videoRef = useRef(null);
   const [status, setStatus] = useState("idle");
+  const [stream, setStream] = useState(null);
 
   useEffect(() => {
     if (!active) {
@@ -13,7 +16,7 @@ export default function useCamera(active) {
       setStatus("error");
       return;
     }
-    let stream;
+    let current;
     let cancelled = false;
     setStatus("loading");
 
@@ -24,17 +27,19 @@ export default function useCamera(active) {
           s.getTracks().forEach((t) => t.stop());
           return;
         }
-        stream = s;
+        current = s;
         if (videoRef.current) videoRef.current.srcObject = s;
+        setStream(s);
         setStatus("live");
       })
       .catch(() => !cancelled && setStatus("error"));
 
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
+      current?.getTracks().forEach((t) => t.stop());
+      setStream(null);
     };
   }, [active]);
 
-  return [videoRef, status];
+  return [videoRef, status, stream];
 }
